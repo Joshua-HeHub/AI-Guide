@@ -1,0 +1,22 @@
+--- a/references/coverage.md
++++ b/references/coverage.md
+@@ -10,6 +10,7 @@
+ | ByteDance bytebmc | `https://198.51.100.5:28443/IEC/openbmc/bytebmc.git` | `bytedance-main` |
+ | ByteDance bhs-bytebmc | `https://198.51.100.5:28443/IEC/openbmc/bhs-bytebmc.git` | `bytedance-main-s920e`；s520e machine conf 在 `bytedance-main-s520e` branch |
+ | ByteDance byted_scripts | `https://198.51.100.5:28443/IEC/openbmc/byted_scripts.git` | s920e/g225b 构建脚本（`env_set.sh`）所在 |
++| AMI git-spx（P9000AG7 线） | 本地 git-spx 树 `/bmc/joshua/P9000AG7/`（Gerrit refs/for 工作流；无 GitLab repo 镜像） | branch/commit 以本地树为准；对齐锚未建立（见 codebases/ami-spx.md §3） |
+
+ ## 2. 项目-machine-校准状态矩阵
+
+@@ -21,9 +22,10 @@
+ | NRE DPU50 | ByteDance bytebmc（branch `bytedance-main`） | dpu50 | [machines/dpu50.md](./machines/dpu50.md) | 🟡 单个早期样例初始校准；机型确认，插件集未完整校准/版本未精确对齐 |
+ | CM 云海V3.5 | ByteDance bhs-bytebmc branch `bytedance-main-s520e`（@ `26635c2b`，2026-10-08 核） | s520e | [machines/s520e.md](./machines/s520e.md) | 🟡 machine conf/app/dreport 差异已核；无 dump 样例，插件输出未校准 |
+ | CM 成都 | ByteDance bhs-bytebmc（实际固件 branch 待包内版本锁定） | g220e | [machines/g220e.md](./machines/g220e.md) | 🟡 machine conf/app/sensor 配置已核；无 dump 样例，输出未校准 |
++| P9000AG7 / P9500AG7 | AMI git-spx 线（本地 `/bmc/joshua/P9000AG7/`） | g225b6（G225-B6，AMD Turin + AST2600） | [machines/g225b6.md](./machines/g225b6.md) | 🟡 案例先验与代码热点已登记（Track 60980073）；无 dreport/OneKeyLog 包样例直采校准，版本对齐未建立，禁「设计如此」 |
+
+ **项目标签与代码线分开记**：云海V3 的项目标签为 **NRE 云海V3**（2026-10-08 用户确认此前"OTS 云海V3"为笔误，作废）；其代码树位于 `meta-bytedance/`，代码线记录为 ByteDance——不因项目字面出现"OTS"字样套用 IEC(OTS) 代码线 profile。若未来出现 IEC(OTS) 代码线的云海项目，另起一行，不合并。
+
+-线级 profile：[codebases/ots-onetree.md](./codebases/ots-onetree.md) ｜ [codebases/bytedance-line.md](./codebases/bytedance-line.md) ｜ 通用方法论：[evidence-methodology.md](./evidence-methodology.md)
++线级 profile：[codebases/ots-onetree.md](./codebases/ots-onetree.md) ｜ [codebases/bytedance-line.md](./codebases/bytedance-line.md) ｜ [codebases/ami-spx.md](./codebases/ami-spx.md) ｜ 通用方法论：[evidence-methodology.md](./evidence-methodology.md)
+
+ ## 3. feature→recipe / 同名插件差异约定

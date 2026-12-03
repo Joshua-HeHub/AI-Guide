@@ -20,6 +20,13 @@ user-invocable: true
 
 默认只分析和回复 Track，不修改源码、不构建固件、不操作真实机台，除非用户明确要求。
 
+## 缺陷统计报告（一键脚本）
+
+用户要求统计 Track bug、出饼图/柱状图时，不在此 skill 内现写取数代码，直接按
+[skill-track-report](../skill-track-report/SKILL.md)「自动化脚本调用」节执行其
+`scripts/`（01_login_and_list.js → 02_fetch_details.js → build_track_report.py），
+统计口径与完成判定以该脚本头部 CONFIG 为准。
+
 ## 账号与安全
 
 - 优先复用当前浏览器的已登录 Track 会话。
@@ -76,7 +83,7 @@ rtk run 'gzip -t <archive> && tar -tzf <archive> | head -80'
 ```
 
 5. 解压到隔离目录，不覆盖已有日志；若同名目录已存在，确认它属于当前 Defect 后再清理或使用新目录。
-6. 若终端访问 `ipt-track2` 超时，不据此判定附件不存在；继续使用浏览器会话取证。
+6. 若终端访问 `track.example.invalid` 超时，不据此判定附件不存在；继续使用浏览器会话取证。
 
 ## 前置判断：是否真的是 Bug（强制）
 
@@ -167,17 +174,29 @@ P9000AG7/packages/common/packages/libipmiieccommon-src/data/iec_thread_rsyslog.c
 
 不要在没有源码、日志或实测证据时声称已验证；使用“未验证”标记缺口。
 
+## Track 回复的受众与表达
+
+Track 的读者是项目组成员、提报人和后续验证人员，不是源码审查者。写入 Track 的内容只保留：
+
+- 现象与影响；
+- 简洁、可验证的根因；
+- 当前判断和验证结论；
+- 尚未完成的验证或需要项目组配合的事项。
+
+Root Cause 用一句因果句表达，不展开函数名、宏名、调用链、分支盘点或内部实现细节。Comments/Answer 只写项目组需要知道的结论和证据；编译、签名、刷机等常规执行过程不写，除非它们本身是问题证据。代码链接只在用户要求或项目流程明确要求时写入。**每次提交 Track 前都必须先展示 Root Cause 和 Comments/Answer 草稿，并弹框请用户评审；未得到明确确认不得提交。**
+
 ## 流程六：回复 Track
 
 用户明确要求回复时：
 
-1. 打开 `Answer/Change`。
-2. 等待编辑页面加载完成，确认 `textarea[name="ctlRtCause"]` 和 `textarea[name="ctlComments"]` 不再是 `readonly`。
-3. 确认的 Bug：Root Cause 写根因，不写解决方案；非 Bug：Root Cause 保持空白。待确认：不填写推断性根因。
-4. Comments/Answer 写简短证据和当前判断；非 Bug 写明不需要修复的原因及设计依据，不写状态操作说明。版本计划只按用户要求填写。
-5. 用户已授权回复/处理且前置判断确认非 Bug 时，将 Status 设为 `Answered`，Owner assign 给 Submitter（提报者）；其他情况不擅自改变 Status 或 Owner，始终不擅自改变 Priority 或 Verify Count。提交前核对实际表单字段，缺少 Owner 控件不代表 Owner 应为空；不得在提交时意外清空 Owner。
-6. 老旧 Track 页面可能使用两个 `<form>`：操作按钮在第一个 POST 表单，查询表单在第二个 GET 表单。不要选错表单。
-7. 普通点击可能因旧页面事件或隐藏页签失效；提交时使用原生表单提交并捕获 POST：
+1. 先根据当前证据生成 Root Cause 和 Comments/Answer 草稿，并弹框请用户评审；用户未确认时停在草稿阶段。
+2. 用户确认后，打开 `Answer/Change`。
+3. 等待编辑页面加载完成，确认 `textarea[name="ctlRtCause"]` 和 `textarea[name="ctlComments"]` 不再是 `readonly`。
+4. 确认的 Bug：Root Cause 写根因，不写解决方案；非 Bug：Root Cause 保持空白。待确认：不填写推断性根因。
+5. Comments/Answer 按“现象/判断/验证状态/待办”简短书写；非 Bug 写明不需要修复的原因及设计依据，不写状态操作说明。版本计划只按用户要求填写。
+6. 用户已授权回复/处理且前置判断确认非 Bug 时，将 Status 设为 `Answered`，Owner assign 给 Submitter（提报者）；其他状态和 Owner 变更须得到用户明确确认，始终不擅自改变 Priority 或 Verify Count。提交前核对实际表单字段，缺少 Owner 控件不代表 Owner 应为空；不得在提交时意外清空 Owner。
+7. 老旧 Track 页面可能使用两个 `<form>`：操作按钮在第一个 POST 表单，查询表单在第二个 GET 表单。不要选错表单。
+8. 普通点击可能因旧页面事件或隐藏页签失效；提交时使用原生表单提交并捕获 POST：
 
 ```javascript
 const form = page.locator('form').first();
@@ -188,8 +207,8 @@ await form.evaluate((form, button) => {
 }, button);
 ```
 
-8. 提交前确认 POST 中含 `cmdAction=Enter` 和预期 Root Cause；提交后确认 HTTP 状态正常、响应包含新文本。
-9. 最后回到只读 URL：
+9. 提交前确认 POST 中含 `cmdAction=Enter` 和预期 Root Cause；提交后确认 HTTP 状态正常，响应包含新文本。
+10. 最后回到只读 URL：
 
 ```text
 DefectForm.aspx?cmdAction=Form&Bookmark=<bookmark>
@@ -212,6 +231,7 @@ DefectForm.aspx?cmdAction=Form&Bookmark=<bookmark>
 只有同时满足以下条件才能报告“已回复 Track”：
 
 - Root Cause 和 Comments/Answer 已按用户要求填写。
+- 内容面向项目组成员，未混入无关执行过程或过度源码细节。
 - 没有把未验证推断写成事实。
 - POST 提交成功，且没有重复提交。
 - 只读页面回读确认文本已落库。

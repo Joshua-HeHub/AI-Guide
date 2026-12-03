@@ -167,7 +167,10 @@ async function waitForSaved(page, options = {}) {
   if (!/上次保存时间|已保存/.test(saveState || '')) {
     throw operationError('SAVE_UNVERIFIED', 'A saved indicator was not confirmed');
   }
-  return { saveState, persistedAfterReload: false };
+  return {
+    saveState,
+    persistedAfterReload: false
+  };
 }
 
 if (typeof module !== 'undefined') {

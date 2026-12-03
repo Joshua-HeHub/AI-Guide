@@ -12,7 +12,7 @@ user-invocable: true
 
 ## 基本信息
 
-- **Redmine 地址**：`https://10.99.182.200:8443`
+- **Redmine 地址**：`https://192.0.2.1:8443`
 - **当前项目**：sprint06-0601（IPT BMC-B Team 下属）
 
 ---
@@ -56,7 +56,7 @@ user-invocable: true
 
 ```text
 代码提交：
-- Gerrit MR 19210：https://10.99.182.200:18443/c/IPT/BMC/IEC-Turin-Host-bmc/+/19210
+- Gerrit MR 19210：https://192.0.2.1:18443/c/IPT/BMC/IEC-Turin-Host-bmc/+/19210
 ```
 
 ---
@@ -76,7 +76,7 @@ user-invocable: true
 #### 1. 导航到 Issue 页面
 
 ```
-navigate_page(pageId, url="https://10.99.182.200:8443/issues/<issue_id>")
+navigate_page(pageId, url="https://192.0.2.1:8443/issues/<issue_id>")
 ```
 
 #### 2. 用 JavaScript 填充 Notes 文本框
@@ -160,23 +160,28 @@ Redmine 的具体浏览器实现已下沉到同目录脚本：[redmine-browser-s
 
 - 凭据文件：`/bmc/joshua/.config/redmine/credentials`（权限 600，不入 Git）。格式：
   ```text
-  REDMINE_BASE=https://172.17.8.200:8443
-  REDMINE_USER=IES235016
+  REDMINE_BASE=https://192.0.2.2:8443
+  REDMINE_USER=EXAMPLE_USER
   REDMINE_PASS=<仅存于本机凭据文件>
   ```
-- 2026-11-18 用户已授权配置账号 `IES235016`；运行时读取上述文件，不在 skill、记忆、报告、终端命令日志或 Git 中保存或回显实际密码。
+- 2026-11-18 用户已授权配置账号 `EXAMPLE_USER`；运行时读取上述文件，不在 skill、记忆、报告、终端命令日志或 Git 中保存或回显实际密码。
 - 需要新凭据时，让用户在自己的终端直接写入该文件；不通过 `vscode_askQuestions` 收集密码。用户已主动提供并授权保存的凭据仅更新到该文件，保持权限 600。
 - 密码为空、占位或权限不符时停止 API 认证；有已登录浏览器时优先复用，不假定旧会话仍然有效。
 - 先用只读请求验证认证，只输出 HTTP 状态和账户标识。`GET /users/current.json` 返回 403 不足以判断密码错误；可使用标准 `/login` 表单（保留 CSRF token 与 Cookie），再回读 `/my/account` 确认登录。
-- 2026-11-18 已验证管理网 `https://172.17.8.200:8443` 表单登录及账户页回读成功，原 `10.99.182.200:8443` 在当前环境超时；API 当时返回 403，未确认可用。
+- 2026-11-18 已验证管理网 `https://192.0.2.2:8443` 表单登录及账户页回读成功，原 `192.0.2.1:8443` 在当前环境超时；API 当时返回 403，未确认可用。
 - 生成的会话仅存 `/bmc/joshua/.config/redmine/session.cookies`（权限 600）；密码、Authorization 请求头及 Cookie 值不进入诊断输出。
+- 无人值守登录与只读预检使用 [redmine-session.py](redmine-session.py)：标准表单登录后回读账户及指定 issue，不创建或更新工单。
+  ```bash
+  python3 /bmc/joshua/.github/skills/skill-redmine/redmine-session.py --issue 32231 --allow-internal-self-signed
+  ```
+  `--allow-internal-self-signed` 仅在用户明确授权后使用：2026-12-02 用户已授权本循环任务对 `https://192.0.2.2:8443` 使用既有自签名兼容方式；脚本限定该 origin、拒绝跨 origin 重定向、不修改全局 TLS 配置。其他服务仍须正常验证证书。可选 `--output <私有路径>` 保存权限 600 的 issue HTML；stdout 仅返回认证/读取状态。API 403、OA 地址超时或浏览器不可达时，优先执行此预检，不据此直接判定 Redmine 整体不可用。
 
 ## [按需加载] 创建 Issue 踩坑（2026-10-29 实测）
 
 | 坑 | 处理 |
 |---|---|
 | 短项目路径 404：`/projects/sprint06-0601` | 真实标识 `/projects/ipt-sw3b-2025y-sprint06-0601`（先查 `/projects` 列表的 href） |
-| Assignee cannot be blank | 项目要求必填。给自己：`issue[assigned_to_id]=196`（IES235016） |
+| Assignee cannot be blank | 项目要求必填。给自己：`issue[assigned_to_id]=196`（EXAMPLE_USER） |
 | 普通按钮 click / form.click() 提交无反应、页面状态残留（h2 仍 "New issue"） | 兜底：页面内 `new FormData(form)` + `fetch(form.action,{method:'POST',body:fd,credentials:'same-origin'})`；成功=响应含 "created successfully" 或 URL 以 /issues/<id> 结尾。fetch 不跟随跨页面渲染，务必再 GET /issues/<id> 回读 |
 | 错误藏在响应体 | 抓 `<div class=errorExplanation>`（如 Assignee 为空时 200 + 列表 URL，无 flash） |
 | page.evaluate 里 join("\\n") 变字面量 | 换行用 `String.fromCharCode(10)`，或分次赋值 |

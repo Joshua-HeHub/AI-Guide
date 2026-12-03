@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-const REDMINE_BASE_URL = 'https://10.99.182.200:8443';
+const REDMINE_BASE_URL = 'https://203.0.113.10:8443';
 
 function indent(lines, spaces = 2) {
   const prefix = ' '.repeat(spaces);
@@ -15,8 +15,9 @@ export function buildFillIssueNotesSnippet(noteExpression = 'noteContent') {
   return [
     'await page.evaluate((text) => {',
     indent([
+      'if (typeof text !== "string" || !text.trim()) throw new Error("Approved note is empty");',
       "const ta = document.getElementById('issue_notes');",
-      'if (!ta) return;',
+      'if (!ta) throw new Error("Issue notes field missing");',
       '',
       'ta.value = text;',
       "ta.dispatchEvent(new Event('input', { bubbles: true }));",
@@ -26,35 +27,60 @@ export function buildFillIssueNotesSnippet(noteExpression = 'noteContent') {
   ].join('\n');
 }
 
-export function buildSubmitIssueNotesSnippet(formSelector = 'form#issue-form, form.edit_issue') {
+export function buildSubmitIssueNotesSnippet(
+  formSelector = 'form#issue-form, form.edit_issue',
+  noteExpression = 'noteContent',
+  issueIdExpression = 'issueId',
+) {
   return [
-    'await page.evaluate(() => {',
+    `const expectedIssue = String(${issueIdExpression});`,
+    `const expectedNote = ${noteExpression};`,
+    'if (!/^\\d+$/.test(expectedIssue)) throw new Error("Explicit issue ID required");',
+    'if (typeof expectedNote !== "string" || !expectedNote.trim()) throw new Error("Approved note is empty");',
+    'const [redmineResponse] = await Promise.all([',
     indent([
-      `const form = document.querySelector(${JSON.stringify(formSelector)});`,
-      'if (!form) return;',
-      '',
-      "const submit = form.querySelector('input[type=submit], button[type=submit]');",
-      'if (submit) submit.click();',
+      'page.waitForResponse(response => response.request().method() === "POST"',
+      '  && new URL(response.url()).pathname === `/issues/${expectedIssue}`, { timeout: 20000 }),',
+      'page.evaluate(({ selector, expectedIssue, expectedNote }) => {',
+      indent([
+        'const form = document.querySelector(selector);',
+        'if (!form) throw new Error("Issue form missing");',
+        'const action = new URL(form.action, location.href);',
+        'if (action.origin !== location.origin || action.pathname !== `/issues/${expectedIssue}`)',
+        '  throw new Error("Issue form target mismatch");',
+        'const notes = form.querySelector("textarea[name=\\\"issue[notes]\\\"]");',
+        'if (!notes || notes.value !== expectedNote) throw new Error("Note differs from approved content");',
+        'const submit = form.querySelector("input[type=submit], button[type=submit]");',
+        'if (!submit) throw new Error("Issue submit button missing");',
+        'if (form.requestSubmit) form.requestSubmit(submit); else submit.click();',
+      ]),
+      `}, { selector: ${JSON.stringify(formSelector)}, expectedIssue, expectedNote }),`,
     ]),
-    '});',
+    ']);',
+    'if (redmineResponse.status() < 200 || redmineResponse.status() >= 400)',
+    '  throw new Error("Note POST not confirmed; read back before any retry");',
   ].join('\n');
 }
 
-export function buildVerifyIssueJournalSnippet() {
+export function buildVerifyIssueJournalSnippet(
+  noteExpression = 'noteContent', issueIdExpression = 'issueId',
+) {
   return [
-    'return await page.evaluate(() => {',
+    `const journalIssue = String(${issueIdExpression});`,
+    'if (!/^\\d+$/.test(journalIssue)) throw new Error("Explicit issue ID required");',
+    `await page.goto(${JSON.stringify(REDMINE_BASE_URL)} + '/issues/' + journalIssue);`,
+    'return await page.evaluate(({ expectedIssue, expectedNote }) => {',
     indent([
-      "const journals = document.querySelectorAll('.journal');",
-      'return {',
-      indent([
-        'count: journals.length,',
-        'lastText: journals.length',
-        '  ? journals[journals.length - 1].textContent.trim().substring(0, 200)',
-        "  : 'none'",
-      ]),
-      '};',
+      'if (location.pathname !== `/issues/${expectedIssue}`) throw new Error("Issue readback target mismatch");',
+      'if (typeof expectedNote !== "string" || !expectedNote.trim()) throw new Error("Expected note is empty");',
+      'const normalize = text => text.replace(/\\s+/g, " ").trim();',
+      'const journals = Array.from(document.querySelectorAll(".journal"));',
+      'const matching = journals.filter(journal => normalize(journal.textContent).includes(normalize(expectedNote)));',
+      'if (matching.length > 1) throw new Error("Duplicate note; expected a single saved journal");',
+      'if (matching.length !== 1) throw new Error("Complete note not verified as saved");',
+      'return { verified: true, matchingJournals: matching.length, count: journals.length };',
     ]),
-    '});',
+    `}, { expectedIssue: journalIssue, expectedNote: ${noteExpression} });`,
   ].join('\n');
 }
 
@@ -88,6 +114,7 @@ export function buildUploadScreenshotSnippet() {
       ]),
       '});',
       '',
+      'if (!res.ok) throw new Error("Screenshot upload failed; no issue update was sent");',
       'return { status: res.status, body: await res.text() };',
     ]),
     '}, base64);',
@@ -103,17 +130,19 @@ export function buildParseUploadTokenSnippet() {
 }
 
 export function buildAttachScreenshotSnippet({
-  issueIdExpression = '31105',
+  issueIdExpression = 'issueId',
   tokenExpression = 'uploadToken',
   filenameExpression = "'screenshot.png'",
-  noteExpression = 'noteText',
+  noteExpression = 'noteContent',
 } = {}) {
   return [
-    'const noteText = `h2. 标题\\n\\n说明文字\\n\\n!screenshot.png!\\n`;',
-    '',
     'await page.evaluate(async ({ token, fname, note, issueId }) => {',
     indent([
+      'if (!/^\\d+$/.test(String(issueId)) || location.pathname !== `/issues/${issueId}`)',
+      '  throw new Error("Attachment issue target mismatch");',
+      'if (!token || typeof note !== "string" || !note.trim()) throw new Error("Approved attachment input missing");',
       "const authToken = document.querySelector('input[name=\"authenticity_token\"]')?.value;",
+      'if (!authToken) throw new Error("Issue form token missing");',
       '',
       'const formData = new FormData();',
       'formData.append(\'authenticity_token\', authToken);',
@@ -123,7 +152,7 @@ export function buildAttachScreenshotSnippet({
       'formData.append(\'attachments[0][content_type]\', \'image/png\');',
       "formData.append('_method', 'put');",
       '',
-      'await fetch(`/issues/${issueId}`, {',
+      'const response = await fetch(`/issues/${issueId}`, {',
       indent([
         "method: 'POST',",
         "headers: { 'X-CSRF-Token': authToken },",
@@ -132,24 +161,41 @@ export function buildAttachScreenshotSnippet({
         "redirect: 'follow'",
       ]),
       '});',
+      'if (!response.ok) throw new Error("Attachment update not confirmed; read back before retry");',
     ]),
     `}, { token: ${tokenExpression}, fname: ${filenameExpression}, note: ${noteExpression}, issueId: ${issueIdExpression} });`,
   ].join('\n');
 }
 
 export function buildOneShotNoteSnippet({
-  issueIdExpression = '31105',
+  issueIdExpression = 'issueId',
   noteExpression = 'noteContent',
   formSelector = 'form.edit_issue',
 } = {}) {
   return [
-    `await navigate_page(pageId, ${JSON.stringify(buildIssueUrl(issueIdExpression))});`,
+    `const draftIssue = String(${issueIdExpression});`,
+    `const draftNote = ${noteExpression};`,
+    'if (!/^\\d+$/.test(draftIssue) || typeof draftNote !== "string" || !draftNote.trim())',
+    '  throw new Error("Explicit issue ID and approved note required");',
+    `await page.goto(${JSON.stringify(REDMINE_BASE_URL)} + '/issues/' + draftIssue);`,
+    'const alreadySaved = await page.evaluate(({ issue, note }) => {',
+    indent([
+      'if (location.pathname !== `/issues/${issue}`) throw new Error("Issue target mismatch");',
+      'const normalize = text => text.replace(/\\s+/g, " ").trim();',
+      'const matches = Array.from(document.querySelectorAll(".journal"))',
+      '  .filter(journal => normalize(journal.textContent).includes(normalize(note)));',
+      'if (matches.length > 1) throw new Error("Duplicate note already present; no update sent");',
+      'return matches.length === 1;',
+    ]),
+    '}, { issue: draftIssue, note: draftNote });',
+    'if (alreadySaved) return { verified: true, alreadySaved: true };',
+    `await page.goto(${JSON.stringify(REDMINE_BASE_URL)} + '/issues/' + draftIssue + '/edit');`,
     '',
     buildFillIssueNotesSnippet(noteExpression),
     '',
-    buildSubmitIssueNotesSnippet(formSelector),
+    buildSubmitIssueNotesSnippet(formSelector, noteExpression, issueIdExpression),
     '',
-    buildVerifyIssueJournalSnippet(),
+    buildVerifyIssueJournalSnippet(noteExpression, issueIdExpression),
   ].join('\n');
 }
 
@@ -158,9 +204,9 @@ export function buildSnippet(name, options = {}) {
     case 'fill-note':
       return buildFillIssueNotesSnippet(options.noteExpression);
     case 'submit-note':
-      return buildSubmitIssueNotesSnippet(options.formSelector);
+      return buildSubmitIssueNotesSnippet(options.formSelector, options.noteExpression, options.issueIdExpression);
     case 'verify-journal':
-      return buildVerifyIssueJournalSnippet();
+      return buildVerifyIssueJournalSnippet(options.noteExpression, options.issueIdExpression);
     case 'upload-screenshot':
       return buildUploadScreenshotSnippet();
     case 'parse-upload-token':

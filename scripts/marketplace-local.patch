@@ -1,0 +1,8 @@
+diff --git a/plugins/ipt-bmc/skills/bmc-issue-triage/SKILL.md b/plugins/ipt-bmc/skills/bmc-issue-triage/SKILL.md
+--- a/plugins/ipt-bmc/skills/bmc-issue-triage/SKILL.md
++++ b/plugins/ipt-bmc/skills/bmc-issue-triage/SKILL.md
+@@ -22,3 +22,3 @@
+    - **故障单** → 本流程继续。
+-   - **明确需求单** → 转出 [grill-with-docs](../grill-with-docs/SKILL.md) 对齐意图（IPDD 主线，后续接 writing-plans），附归类理由与上下文摘要。
++   - **明确需求单** → 转出到 IASI 的 `grill-with-docs` 对齐意图（先按名称定位；仅用户可调用时请求用户显式调用，后续接 `writing-plans`），附归类理由与上下文摘要。
+    - **模糊需求单** → 先 needs-info 澄清期望行为，成型后转出。

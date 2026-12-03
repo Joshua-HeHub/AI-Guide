@@ -10,19 +10,19 @@ user-invocable: true
 ## 目标与入口
 
 将已获用户授权的工作摘要写入指定在线工作簿，回读并确认云端保存。
-本技能位于个人技能目录，可跨工作区使用。
+本技能位于个人技能目录，可跨工作区使用；路径以当前用户主目录为准。
 
-- 默认工作簿：[工作内容记录表.xlsx](https://inventeccorp-my.sharepoint.com/personal/he_joshua_inventec_com/_layouts/15/Doc.aspx?sourcedoc=%7BCCE9AEE1-3968-4358-9127-44FDB695C9F5%7D&action=default)。用户已确认该链接可保留；它不包含登录凭据。
+- 默认工作簿：[工作内容记录表.xlsx](https://tenant.example.invalid/sites/work-record)。用户已确认该链接可保留；它不包含登录凭据。
 - 用户本轮提供的链接优先；有已共享同一工作簿页面时直接复用，不依赖旧 page ID。
-- 默认页签由用户指定；常见项目页签是 `P9500AG7` 和 `Poyanghu`。每次读取实际页签和表头后再决定位置。
-- 用户说“工作记录表”时优先使用在线工作簿；只有明确要求本地执行日志时才创建过程文件。
+- 默认页签：P9000AG7/P9500AG7 工作归入 `P9500AG7`，鄱阳湖工作归入 `Poyanghu`；每次读取实际页签和表头后再决定位置。
+- 用户说“工作记录表”时优先使用上述在线表；只有明确要求本地执行日志时才创建过程文件。
 - 不自动新建 Track/Redmine、修改代码、提交 Git 或操作机台。
 
 ## 执行预算与能力门禁
 
 先准备完整字段，再操作工作簿。正常路径按四个阶段批量执行：预检、基线、写入回读、保存重开核验；不是每格一次工具调用。
 
-1. 首次预检同时核实工作簿身份、可见 frame、编辑态和剪贴板写入能力（`writeText`），不要求 `readText` 权限。
+1. 首次预检同时核实工作簿身份、可见 frame、编辑态和剪贴板写入能力（`writeText`），**不要求 `readText` 权限**。
 2. 旧页面不可用时最多重开一次；新页面仍不可交互就停止，不持续强制点击。
 3. 剪贴板写入探测失败立即返回 `CLIPBOARD_UNAVAILABLE`，不进入逐格输入循环。
 4. 已执行写入但回读不匹配时停止，保留现场；下次先回读，不能盲目再追加。
@@ -38,7 +38,7 @@ user-invocable: true
 3. 一次读取表头、相邻已有记录和候选空行作为基线。新记录使用下一空行；相同日期和工作内容已存在时更新原行，防止重复登记。
 4. 确认目标行各列无其他记录；多用户编辑有冲突时停止覆盖，只询问冲突项。
 
-当前已验证的常见表头：
+截至 2026-11-17，默认工作簿 `P9500AG7` 表头为：
 
 | 列 | 含义 | 写入规则 |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ user-invocable: true
 | G | 处理结果 | 已确认机制、处理动作或当前结论 |
 | H | 备注 | 用户反馈、待确认差异及后续动作 |
 
-表头是运行时事实；先验证，后写入。
+表头是运行时事实，这份列映射不是永久模板；先验证，后写入。
 
 ### 2. 准备内容
 
@@ -83,9 +83,9 @@ user-invocable: true
 
 ## 已验证的故障信号
 
-- 旧页面 frame URL 为空，按 URL 查找失败；名称框角色仍可发现工作簿。页面交互失效与 URL 缺失不是同一事实。
+- 2026-11-17，旧页面 frame URL 为空，按 URL 查找失败；名称框角色仍可发现工作簿。页面交互失效与 URL 缺失不是同一事实。
 - `commit edit` 按钮可见但带 `button-disabled` 时并非活动编辑；不能只检查 `isVisible()`。
-- 跨域 `excelFrame` 下 `navigator.clipboard.writeText()` + `Control+v` 可正常整行粘贴，但 `clipboard.readText()` 常报 `Read permission denied`（或在顶层 `page` 无焦点时返回空串）。禁止把 `readText()` 作为预检阻断条件；统一用 `excelFrame.evaluate(writeText)` 粘贴 + 名称框/公式栏 `innerText()` 回读。
+- 跨域 `excelFrame` 下 `navigator.clipboard.writeText()` + `Control+v` 可正常整行粘贴，但 `clipboard.readText()` 常报 `Read permission denied`（或在顶层 `page` 无焦点时返回空串）。**禁止把 `readText()` 作为预检阻断条件**；统一用 `excelFrame.evaluate(writeText)` 粘贴 + 名称框/公式栏 `innerText()` 回读。
 - 普通中文输入、公式栏 fill、F2/insertText、合成粘贴事件均曾未落盘；不轮流重试这些方法，也不把事件被处理当成服务器保存。
 - 页面包含不可见的加载/断网提示模板；对全部 DOM 做文本搜索不能证明实际断网，应看可见状态或明确网络错误。
 - Playwright 的 `deferredResultId` 用同一 `run_playwright_code` 恢复，不能传给终端输出工具。

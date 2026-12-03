@@ -19,6 +19,35 @@ user-invocable: true
 
 Track 登录、私有凭据、附件下载和浏览器安全规则遵循 [skill-track-handler](../skill-track-handler/SKILL.md)。
 
+## 自动化脚本调用（首选，2026-11-12 实测定型）
+
+统计流程已固化为本 skill 内脚本，用户要求统计时直接按序调用，不再现写取数代码：
+
+```text
+sk = /bmc/joshua/.github/skills/skill-track-report/scripts
+1. read_file {sk}/01_login_and_list.js → 通过浏览器 playwright 工具执行，最多两遍：
+   第 1 遍返回 login-submitted / navigating-to-list，第 2 遍返回 ROWS=<n> <json>；
+   用 python 把 rows 落地 /tmp/track_list_<YYYYMMDD>.json
+2. read_file {sk}/02_fetch_details.js → 执行（timeoutMs=900000），一次返回全部详情
+   DATA=<json>（GET-only，105 条约 1 分钟）；python 落地 /tmp/track_det_<日期>.json
+3. python3 {sk}/build_track_report.py --date <YYYYMMDD> \
+     --list /tmp/track_list_<日期>.json --details /tmp/track_det_<日期>.json
+   自动完成：并集计算 → 环形+柱状+饼图 PNG → HTML → CSV → Downloads 副本 →
+   8899 服务检查/拉起 → HTTP 200 验证；退出码 0 才算完成，非 0 按输出排查重试
+4. 交付 http://127.0.0.1:8899/track-<date>.html 与 .csv（页可直接打开渲染）
+```
+
+- **统计口径集中记录在 `build_track_report.py` 头部 CONFIG 注释**：主集合 = Owner/
+  AssignTo 为 Joshua He 或回复作者含 Joshua He 的并集；完成判定（2026-11-12 二修）：
+  Fixed/Verified/Closed=100%、Answered=50%、Assign 且 Owner 已流转他人=50%
+  （此类理论上应为 Answered）、Assign 且 Owner 仍为本人=0%（进展 0）、其余=0%。
+  改口径只改该 CONFIG（credit 函数），图表与报告文案自动跟随；与本文"统计口径
+  确认/完成判定规则"必须保持一致。
+- result 载体为较大 JSON 时会落盘到 chat-session-resources 的 content.txt：须用
+  python 先按外层 JSON 字符串双层解码，再提 `ROWS=` / `DATA=` 后缀解析为 json。
+- 双源校验（列表 vs 详情的 Status/Owner 差异）与三项一致性（csv_rows、状态和、
+  优先级和 = 并集数）由脚本内部执行并在输出中打印，无需人工重算。
+
 ## 触发边界
 
 使用本 skill 的典型请求：
@@ -103,19 +132,23 @@ Owner + Joshua reply
 
 最终主集合只有在用户明确要求时才取并集；并在图表旁写清楚交集/并集规则。
 
-## 完成判定规则（用户确认口径）
+## 完成判定规则（用户确认口径，2026-11-12 二修现行）
 
-处理完成判定 - **只有以下状态算完成**：
+按完成度折算（不是只有 0/1）：
 
 ```text
-Fixed / Verified / Closed  →  已处理完成
-Open / Assign / Answered / Pending / Waived  →  未完成
+Fixed / Verified / Closed        → 100%（完成）
+Answered                         → 50%（已答复，待测试验证）
+Assign 且 Owner 已流转给他人      → 50%（本人处理完移交；此类理论上应为 Answered）
+Assign 且 Owner 仍为本人          → 0%（仍在名下待处理，进展 0）
+Open / Pending / Waived          → 0%
 ```
 
-- `Answered` 只是研发已答复，尚待测试验证，**不计入完成**。
-- CSV 中可增加一列 `Completed`，取值 `Yes`（Fixed/Verified/Closed）或 `No`（其他状态）。
-- 完成度环形图、摘要卡片的"已完成"数一律按上述状态集合计算。
-- 如果用户明确提出不同的完成判定（例如临时将 Answered 计入完成），以用户当次要求为准，并在报告中明确记录差异。
+- 折算完成率 = Σ(每条完成度) / 并集总数；CSV `Completed` 列取 `Yes`（100%）/
+  `Half`（50%）/`No`（0%）。
+- "Assign 流转他人 = 50%" 是对 Track 状态流转不规范（应扭 Answered 仍留 Assign）
+  的从宽处理；理想情况用户会把这类单子改成 Answered。
+- 如果用户明确提出不同的完成判定，以用户当次要求为准，并在报告中明确记录差异。
 
 ## 图表规则
 

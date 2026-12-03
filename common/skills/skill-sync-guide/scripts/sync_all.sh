@@ -1,17 +1,27 @@
 #!/usr/bin/env bash
-# sync_all.sh — 一键执行步骤一 + 步骤二
-# 用法：bash sync_all.sh
-set -e
+set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPTS="$HOME/VSC_guide/scripts"
+MODE="${1:-report}"
 
-echo "=== [1/2] 拉取最新 patchset 到 .github/ ==="
-bash "$SCRIPT_DIR/step1_fetch_github.sh"
-
-echo ""
-echo "=== [2/2] 将更新覆盖到 common/ ==="
-bash "$SCRIPT_DIR/step2_sync_common.sh"
-
-echo ""
-echo "=== 同步完成 ==="
-find ~/VSC_guide/common -type f | sort
+printf '%s\n' "Joshua 定制由 common/ 维护；独立仓库同步待地址确认。旧 Gerrit 同步已停用。"
+case "$MODE" in
+	check)
+		bash -n "$SCRIPTS/copilot-marketplace-sync.sh"
+		bash -n "${BASH_SOURCE[0]}"
+		PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover \
+			-s "$SCRIPTS" -p 'test_marketplace_dedup.py' -v
+		;;
+	report)
+		python3 "$SCRIPTS/marketplace_dedup.py" --scope marketplaces \
+			--workspace "$HOME" \
+			--extra-plugins-root "$HOME/VSC_guide/marketplace/ipt-bmc-marketplace-live"
+		;;
+	install|update)
+		bash "$SCRIPTS/copilot-marketplace-sync.sh" "$MODE"
+		;;
+	*)
+		printf 'Usage: %s [report|check|install|update]\n' "$0" >&2
+		exit 2
+		;;
+esac

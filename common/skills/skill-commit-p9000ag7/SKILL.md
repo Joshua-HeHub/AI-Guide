@@ -14,8 +14,8 @@ applyTo: '**/P9000AG7/**'
 
 - **仓库路径**：`/bmc/joshua/P9000AG7`
 - **主分支**：`P9500AG7`
-- **远端**：`ssh://IES235016@172.17.8.216:29418/IPT/BMC/IEC-Turin-Host-bmc`
-- **Gerrit 地址**：`https://10.99.182.200:18443/c/IPT/BMC/IEC-Turin-Host-bmc/`
+- **远端**：`ssh://EXAMPLE_USER@192.0.2.2:29418/IPT/BMC/IEC-Turin-Host-bmc`（2026-12-02 与当前 origin 核对，SSH `gerrit version` 及 Change 查询成功；旧 `.216` 拒绝连接）。执行时先读取实际仓库 remote，核实仓库及目标分支，不为连通性测试改写 remote。
+- **Gerrit 地址**：`https://192.0.2.1:18443/c/IPT/BMC/IEC-Turin-Host-bmc/`
 - **推送格式**：`git push origin HEAD:refs/for/P9500AG7`
 
 > 说明：本技能只处理 P9000AG7/P9500AG7 固件仓库提交。AI 指南内容后续应提交到独立的 `AI-Guide-Joshua` 仓库；MR `19247` 的目标仓库、分支和 Change-Id 尚未确认前，不得套用本技能推送。
@@ -63,6 +63,26 @@ applyTo: '**/P9000AG7/**'
 **格式依据（2026-10-14 已核对）**：飞书规范《Inventec SPX项目BMC代码提交规范-New》正文与自查表只要求 commit 信息描述清楚（问题、根因、方案、测试、Tracker），**未要求 `Description:` 行，也没有规定段首缩进**；规范截图里带 `Description:` 的示例只是排版参考，不得当成硬性要求。
 
 Bug 修复必须清楚描述实际问题、根因、修改逻辑、测试方法和真实结果，并关联实际 Tracker 单号。未执行的测试写“未验证”，不得复制示例中的通过结果；简洁格式不能替代 Redmine 中的完整分析、自查及 Review 记录。
+
+### 代码提交 Comments 格式
+
+代码提交说明面向 Reviewer，解决方案必须按实际修改点编号列出，避免把多个改动揉成一段：
+
+```text
+[解决方案]
+1. <第一个修改点>
+2. <第二个修改点>
+3. <第三个修改点>
+
+Redmine: #<issue_id>
+Tracker: #<track_id>
+```
+
+- 编号数量必须与实际修改点对应，不能写未实现的方案。
+- 有 Redmine Issue 时必须写 `Redmine: #<issue_id>`；本项目缺少编号时先询问用户，不得猜测或省略。
+- `Tracker: #<track_id>` 与 Redmine 编号分别保留，不能用一个编号替代另一个。
+- 提交或更新 Gerrit 前，先把完整 commit message/comments 草稿交用户评审并取得明确确认。
+- **循环任务例外（2026-12-02 用户明确授权）**：「P9500AG7 Track 每日巡检」可在本地保存并自查提交说明后直接提审，不再等待逐次人工审核 commit message；代码审查、验证、安全门及运行时审批仍照常执行。此例外不适用于其他任务，也不授权自动合并或发送 Track 回复。
 
 **推荐格式（顶格、无 `Description:` 行、段落之间空一行）**：
 
@@ -133,6 +153,17 @@ CHANGEID="I$(echo "$(git log -1 --format=%T)$(git log -1 --format=%P)$(git log -
 
 ## 推送规则
 
+## 提交内容评审门禁
+
+每次创建 commit、更新已有 Gerrit patchset、推送 `refs/for` 或提交代码相关 Comments 前，必须先展示给用户评审：
+
+- commit message / patchset message 草稿；
+- 实际提交文件清单和变更摘要；
+- 测试结果与未验证项；
+- 目标 Gerrit Change、分支和推送动作。
+
+必须使用用户可见的确认弹框等待明确同意。未得到确认时，只能停留在草稿、检查或只读状态，不能执行 `git commit`、`commit-tree`、`git push` 或提交代码 Comments。
+
 ```bash
 # 推送到 P9500AG7 分支评审
 git push origin HEAD:refs/for/P9500AG7
@@ -202,7 +233,7 @@ GIT_AUTHOR_NAME=<name> GIT_AUTHOR_EMAIL=<email> GIT_AUTHOR_DATE=<date> \
 
 # 4. 推送前必验：代码零变化 + change 仍 open 且未被并发更新
 git diff --exit-code FETCH_HEAD <new_rev>
-ssh -p 29418 -i ~/.ssh/id_ed25519 IES235016@172.17.8.200 \
+ssh -p 29418 -i ~/.ssh/id_ed25519 EXAMPLE_USER@192.0.2.2 \
   gerrit query --current-patch-set change:<change_no>
 git push origin <new_rev>:refs/for/P9500AG7
 

@@ -22,12 +22,12 @@ description: "用于通过串口/U-Boot/TFTP 物理更新或回刷 BMC 固件。
 P9000AG7 已验证入口：
 
 ```text
-串口服务器：172.17.8.38
-串口服务器账号：storage / <SERIAL_SERVER_PASSWORD>
+串口服务器：192.0.2.6
+串口服务器账号：storage / password111
 串口设备：/dev/ttyUSB7
-BMC 管理口：172.17.8.118 / 10.99.182.118
-BMC 串口账号：sysadmin / <BMC_SSH_PASSWORD>
-BMC 备用串口账号：admin / <BMC_SERIAL_PASSWORD>
+BMC 管理口：192.0.2.7 / 192.0.2.8
+BMC 串口账号：sysadmin / superuser
+BMC 备用串口账号：admin / ngxdcstT&byteD@2012
 ```
 
 P9000AG7 官方 1.06.03 镜像示例：
@@ -44,7 +44,7 @@ TFTP 发布文件示例：
 
 ## 推荐用法
 
-优先复用 [run_uboot_cmds_remote.py](run_uboot_cmds_remote.py) 做串口刷写与版本采集；skill 不再重复展开整套 U-Boot 操作步骤。
+优先复用 run_uboot_cmds_remote.py（部署时需另行配置的本机工具，未随本包发布） 做串口刷写与版本采集；skill 不再重复展开整套 U-Boot 操作步骤。
 
 推荐入口：
 

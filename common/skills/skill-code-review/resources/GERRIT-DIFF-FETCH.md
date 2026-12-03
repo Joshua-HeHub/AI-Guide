@@ -11,9 +11,9 @@
 
 ## 当前已验证访问方式
 
-- Gerrit SSH：`172.17.8.216:29418`
+- Gerrit SSH：`192.0.2.9:29418`
 - Repository：`IPT/BMC/IEC-Turin-Host-bmc`
-- 优先账号和密钥：`IES235016` + `~/.ssh/id_ed25519`
+- 优先账号和密钥：`EXAMPLE_USER` + `~/.ssh/id_ed25519`
 
 如果用户指定了其他 Gerrit、repo、账号或 key，以用户输入为准。
 
@@ -26,7 +26,7 @@
 示例 URL：
 
 ```bash
-https://10.99.182.200:18443/c/IPT/BMC/IEC-Turin-Host-bmc/+/18606
+https://192.0.2.1:18443/c/IPT/BMC/IEC-Turin-Host-bmc/+/18606
 ```
 
 change number 为 `18606`。
@@ -35,7 +35,7 @@ change number 为 `18606`。
 
 ```bash
 rtk git -c core.sshCommand="ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=no" \
-  ls-remote ssh://IES235016@172.17.8.216:29418/IPT/BMC/IEC-Turin-Host-bmc '*<change_no>*'
+  ls-remote ssh://EXAMPLE_USER@192.0.2.9:29418/IPT/BMC/IEC-Turin-Host-bmc '*<change_no>*'
 ```
 
 Gerrit ref 格式：
@@ -53,7 +53,7 @@ refs/changes/06/18606/7
 ### 3. 查询 Gerrit 元数据和文件列表
 
 ```bash
-rtk ssh -p 29418 -i ~/.ssh/id_ed25519 IES235016@172.17.8.216 \
+rtk ssh -p 29418 -i ~/.ssh/id_ed25519 EXAMPLE_USER@192.0.2.9 \
   gerrit query --current-patch-set --files change:<change_no>
 ```
 
@@ -69,7 +69,7 @@ rtk ssh -p 29418 -i ~/.ssh/id_ed25519 IES235016@172.17.8.216 \
 
 ```bash
 rtk git -c core.sshCommand="ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=no" \
-  fetch ssh://IES235016@172.17.8.216:29418/IPT/BMC/IEC-Turin-Host-bmc \
+  fetch ssh://EXAMPLE_USER@192.0.2.9:29418/IPT/BMC/IEC-Turin-Host-bmc \
   refs/changes/<last2>/<change_no>/<patchset_no>
 ```
 
